@@ -35,8 +35,10 @@
 - 비밀값 검색(토큰·비밀번호·이메일 등) 후 커밋
 - 완료 기준: 커밋에 데이터/ 와 비밀값 없음
 - ⚠ 가상 데이터 확인(미결 질문 5) 전에는 커밋하지 않음
+- [x] 커밋 519261d, 공개 저장소 eunbinnn8/hot-rolling-dashboard 에 push (2026-12-14)
 
 ## 6단계. GitHub Pages 공개
 - 사용자 확인 후 GitHub 저장소 생성·푸시 (`gh` CLI)
 - Pages 설정: main 브랜치 `/docs` 폴더
 - 완료 기준: 공개 URL에서 대시보드가 열림. URL을 status.md 에 기록
+- [x] https://eunbinnn8.github.io/hot-rolling-dashboard/ 공개 확인 (2026-12-14)

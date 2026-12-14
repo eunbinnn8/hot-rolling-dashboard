@@ -1,7 +1,9 @@
 # Status
 
 ## 현재 단계
-**4단계 검산 — 완료. 다음: 5단계(git 초기화와 첫 커밋) plan 확인**
+**6단계 GitHub Pages 공개 — 완료. 전체 계획 완료**
+
+공개 주소: https://eunbinnn8.github.io/hot-rolling-dashboard/
 
 ## 진행 기록
 ### 2026-12-14
@@ -33,12 +35,19 @@
 - **5단계(진행 중)** git 2.56.0, gh 2.102.0 설치 확인
   - `.gitignore` 작성 (데이터/, .env, *.pem, *.key, __pycache__, .claude/settings.local.json), `git init -b main`, 8개 파일 스테이징
   - 데이터/ 무시 확인, .env 류 파일 없음, 비밀값 패턴(AIza, sk-, ghp_, password=, api_key=, 개인키) 0건
-  - 커밋 보류: git user.name/email 미설정, gh 로그인 안 됨
+  - gh 로그인(eunbinnn8, 웹 방식, HTTPS), `gh auth setup-git`
+  - git 전역 설정: user.name eunbinnn8, user.email GitHub noreply 주소
+  - 첫 커밋 519261d, `gh repo create hot-rolling-dashboard --public` 후 push
+  - 저장소: https://github.com/eunbinnn8/hot-rolling-dashboard (PUBLIC, main), 원격 파일 8개 확인, 데이터/ 없음
+- **5단계 완료**
+- **6단계** `gh api POST repos/.../pages` 로 Pages 활성화 (main 브랜치 /docs)
+  - 빌드 상태 built, https://eunbinnn8.github.io/hot-rolling-dashboard/ HTTP 200
+  - 공개본과 로컬 docs/index.html 비교: 줄바꿈(CRLF↔LF)만 다르고 내용 동일
+- **6단계 완료 — plan 전체 완료**
 
 ## 미결 질문
-- git 커밋용 이름·이메일
-- GitHub 저장소 이름, 공개/비공개
+없음
 
 ## 다음 할 일
-- 사용자: `gh auth login` → 이름·이메일·저장소 정보 답변
-- 그 뒤: 첫 커밋 → `gh repo create` → push → 6단계(Pages)
+- 다른 날짜로 갱신할 때: `python 도구/make_dashboard.py YYYY-MM-DD` → `python 도구/verify_dashboard.py YYYY-MM-DD` → 커밋·push
+- 참고: 다크 모드 화면은 아직 눈으로 확인하지 않음
