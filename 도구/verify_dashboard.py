@@ -4,6 +4,8 @@
 
 make_dashboard.py 를 import 하지 않는다. prd.md 4·6절 정의만 보고 다시 구현했다.
 """
+import html
+import json
 import re
 import sys
 from html.parser import HTMLParser
@@ -94,7 +96,24 @@ def expected(day):
     checks += [d["로트번호"] for d in dfx
                if d["로트번호"] not in prod_set and str(d["발생일시"]).startswith(day)]
     raw_qty = sum(r["생산량(톤)"] or 0 for r in today)
-    return per, tot, breaches, sorted(checks), raw_qty
+
+    # 로트별: 기준일 전 행 (로트번호 -> [(계획, 생산, 제외여부)])
+    lots = {}
+    for r in today:
+        lots.setdefault(r["로트번호"], []).append(
+            (r["라인"], r["계획량(톤)"], r["생산량(톤)"], r["로트번호"] in bad_lots))
+    # 불량유형별: 합계에 들어간 로트의 불량만, 범위별 {유형: 중량합}
+    ok_line = {r["로트번호"]: r["라인"] for r in ok}
+    dtypes = {"전체": {}}
+    for ln in lines:
+        dtypes[ln] = {}
+    for d in dfx:
+        ln = ok_line.get(d["로트번호"])
+        if ln is None:
+            continue
+        for scope in ("전체", ln):
+            dtypes[scope][d["불량유형"]] = dtypes[scope].get(d["불량유형"], 0) + d["불량중량(톤)"]
+    return per, tot, breaches, sorted(checks), raw_qty, lots, dtypes
 
 
 # ------------------------------------------------------------ 2. HTML 읽기
@@ -138,7 +157,7 @@ def num(s):
 
 # ------------------------------------------------------------ 3. 대조
 def main(day):
-    per, tot, breaches, checks, raw_qty = expected(day)
+    per, tot, breaches, checks, raw_qty, lots, dtypes = expected(day)
     src = HTML.read_text(encoding="utf-8")
     p = Tables()
     p.feed(src)
@@ -179,13 +198,68 @@ def main(day):
     # 데이터 확인 필요 표
     got_c = sorted(r[2] for r in p.tables[2][1:])
     check("데이터 확인 필요 로트", got_c, checks)
-    # 차트 값 라벨 (SVG text.val)
-    vals = re.findall(r'class="val"[^>]*>([^<]+)<', src)
-    want_vals = [f"{r1(per[l]['달성률']):.1f}%" for l in per] + \
-                [f"{r1(per[l]['불량률']):.1f}%" for l in per]
-    check("차트 값", vals, want_vals)
-    # 외부 참조
-    ext = re.findall(r'https?://|<script|<link|<img|<iframe|\bsrc=|@import|url\(', src, re.I)
+    # 차트별 SVG 묶음
+    svgs = re.findall(r'<svg data-chart="(\w+)"(?: data-scope="([^"]*)")?[^>]*>(.*?)</svg>',
+                      src, re.S)
+    by_chart = {(c, s or ""): body for c, s, body in svgs}
+    val_re = r'class="val"[^>]*>([^<]+)<'
+    # 라인별 달성률·불량률 막대 값
+    check("달성률 차트 값", re.findall(val_re, by_chart[("ach", "")]),
+          [f"{r1(per[l]['달성률']):.1f}%" for l in per])
+    check("불량률 차트 값", re.findall(val_re, by_chart[("def", "")]),
+          [f"{r1(per[l]['불량률']):.1f}%" for l in per])
+
+    # 범위(라인) 선택 시 카드 값 (파이썬이 넣어 둔 JSON)
+    js = re.search(r'<script type="application/json" id="scope-data">(.*?)</script>', src, re.S)
+    cards = json.loads(js.group(1))
+    check("카드 범위 목록", list(cards), ["전체"] + list(per))
+    for scope, c in cards.items():
+        m = tot if scope == "전체" else per[scope]
+        for k in ("생산량", "달성률", "합격률", "불량률"):
+            check(f"카드[{scope}] {k}", r1(num(c[k]["v"])), r1(m[k]))
+
+    # 로트별 차트: 범위마다 해당 라인 로트 전부, 값은 원본 그대로
+    lot_re = (r'<g class="mark lotrow" data-line="([^"]*)" data-lot="([^"]*)" '
+              r'data-excluded="(\d)"[^>]*data-tip="([^"]*)">(.*?)</g>')
+    for scope in ["전체"] + list(per):
+        rows = re.findall(lot_re, by_chart[("lot", scope)], re.S)
+        want = sorted((lot, i) for lot, recs in lots.items() for i, rec in enumerate(recs)
+                      if scope == "전체" or rec[0] == scope)
+        got_lots = sorted((lot, sum(1 for x in rows[:k] if x[1] == lot))
+                          for k, (_, lot, _, _, _) in enumerate(rows))
+        check(f"로트차트[{scope}] 로트 목록", got_lots, want)
+        if scope != "전체":
+            continue
+        seen = {}
+        for line, lot, exc, tip, inner in rows:
+            i = seen.get(lot, 0)
+            seen[lot] = i + 1
+            ln, plan, qty, bad = lots[lot][i]
+            t = dict(json.loads(html.unescape(tip))["r"])
+            check(f"로트 {lot} 라인", line, ln)
+            check(f"로트 {lot} 제외 표시", exc, "1" if bad else "0")
+            check(f"로트 {lot} 툴팁 계획량", t["계획량"], f"{plan:,.2f}톤")
+            check(f"로트 {lot} 툴팁 생산량", t["생산량"],
+                  "빈칸" if qty is None else f"{qty:,.2f}톤")
+            if bad:
+                check(f"로트 {lot} 이상값 문구", "데이터 확인 필요" in tip and "합계 제외" in inner, True)
+            else:
+                check(f"로트 {lot} 막대 값", re.findall(val_re, inner), [f"{qty:,.2f}"])
+
+    # 불량유형별 차트
+    drow_re = r'class="row"[^>]*>([^<]+)</text><path[^>]*/><text class="val"[^>]*>([^<]+)<'
+    for scope, want in dtypes.items():
+        body = by_chart.get(("defect", scope))
+        got = re.findall(drow_re, body) if body is not None else []
+        exp = [(k, f"{v:,.2f}톤") for k, v in sorted(want.items(), key=lambda kv: (-kv[1], kv[0]))]
+        check(f"불량유형[{scope}]", got, exp)
+        if not want:
+            check(f"불량유형[{scope}] 없음 문구",
+                  f'data-chart="defect" data-scope="{scope}">불량 기록 없음' in src, True)
+
+    # 외부 참조 (HTML 안에 직접 쓴 <script> 는 허용, src 로 불러오는 것은 금지)
+    ext = re.findall(r'https?://|<script[^>]*\bsrc\s*=|<link|<img|<iframe|<object|<embed|'
+                     r'\bsrc\s*=|@import|url\(|\bfetch\(|XMLHttpRequest|import\(', src, re.I)
     check("외부 참조 수", len(ext), 0)
     # 참고: 제외 전 생산량
     print(f"참고: 제외 전 기준일 생산량 합(빈칸=0) {raw_qty:,.2f}톤 → 제외 후 {tot['생산량']:,.2f}톤")

@@ -1,7 +1,7 @@
 # Status
 
 ## 현재 단계
-**6단계 GitHub Pages 공개 — 완료. 전체 계획 완료**
+**전체 계획 완료 + 추가 작업 A(그래프 인터랙티브화) 완료**
 
 공개 주소: https://eunbinnn8.github.io/hot-rolling-dashboard/
 
@@ -44,10 +44,17 @@
   - 빌드 상태 built, https://eunbinnn8.github.io/hot-rolling-dashboard/ HTTP 200
   - 공개본과 로컬 docs/index.html 비교: 줄바꿈(CRLF↔LF)만 다르고 내용 동일
 - **6단계 완료 — plan 전체 완료**
+- **추가 작업 A: 그래프 인터랙티브화**
+  - 라인 선택 버튼 + 막대 클릭 → 카드(범위별 값), 표 행 강조, 막대 흐림, 로트·불량 차트, 이탈·확인 목록 연동
+  - 즉시 툴팁(마우스·Tab 포커스, Esc 닫기). 문구는 모두 파이썬에서 만들고 스크립트는 textContent 로 표시만
+  - 새 차트: 로트별 계획 대비 생산(이상값 로트는 원래 값 + 경고), 불량유형별 불량중량(11-24 는 스크래치 7.08톤 5건)
+  - 검산 51 → 173개 항목, 실패 0. 고의 오류 4개(로트 값·카드 JSON·불량유형·외부 script src) 모두 검출 확인
+  - 스크린샷 확인: 기본, 2라인 선택+툴팁, 다크 모드(이번에 처음 확인, 이상 없음)
+  - HTML 줄바꿈을 LF 로 고정(write_text newline="\n")
 
 ## 미결 질문
 없음
 
 ## 다음 할 일
 - 다른 날짜로 갱신할 때: `python 도구/make_dashboard.py YYYY-MM-DD` → `python 도구/verify_dashboard.py YYYY-MM-DD` → 커밋·push
-- 참고: 다크 모드 화면은 아직 눈으로 확인하지 않음
+- 제약: 파일 이름 `_2026-11` 이 코드에 고정 → 11월 날짜만 처리
